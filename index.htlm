@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sloka Learner</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    padding: 1rem;
+    background: #f0f2f5;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .container {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    max-width: 500px;
+    width: 100%;
+    margin-bottom: 1rem;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 0.5rem 0; color: #2c5530; text-align: center; }
+  .subtitle { text-align: center; font-size: 0.8rem; color: #888; margin-bottom: 1rem; }
+  textarea {
+    padding: 0.75rem; margin: 0.5rem 0; width: 100%;
+    border: 2px solid #ddd; border-radius: 8px;
+    font-family: inherit; font-size: 0.95rem;
+    resize: vertical; transition: border-color 0.2s;
+  }
+  textarea:focus { outline: none; border-color: #4CAF50; }
+  input[type="text"] {
+    padding: 0.75rem; margin: 0.5rem 0; width: 100%;
+    border: 2px solid #ddd; border-radius: 8px;
+    font-family: inherit; font-size: 0.95rem;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { outline: none; border-color: #4CAF50; }
+  button {
+    background: #4CAF50; color: white; border: none; border-radius: 8px;
+    cursor: pointer; padding: 0.85rem; font-size: 1rem; font-weight: 600;
+    width: 100%; margin: 0.5rem 0; transition: background 0.2s;
+  }
+  button:hover, button:active { background: #45a049; }
+  button.secondary { background: #6c757d; }
+  button.secondary:hover, button.secondary:active { background: #5a6268; }
+  button.danger { background: #d9534f; }
+  button.danger:hover, button.danger:active { background: #c9302c; }
+  button.small { padding: 0.5rem 0.7rem; font-size: 0.8rem; width: auto; margin: 0; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .step-info { font-size: 0.85rem; color: #666; margin: 0.75rem 0 0.25rem 0; font-weight: 600; }
+  .mode-selector { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.5rem 0; }
+  .mode-option {
+    padding: 0.7rem; border: 2px solid #ddd; border-radius: 8px;
+    text-align: center; cursor: pointer; font-size: 0.9rem;
+    transition: all 0.2s; user-select: none;
+  }
+  .mode-option.selected { border-color: #4CAF50; background: #f0f9f0; font-weight: 600; }
+  .mode-row { display: flex; gap: 0.5rem; }
+  .mode-row .mode-option { flex: 1; }
+  .content-type-selector { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
+  .content-type {
+    flex: 1; padding: 0.7rem 0.5rem; border: 2px solid #ddd; border-radius: 8px;
+    text-align: center; cursor: pointer; font-size: 0.85rem;
+    transition: all 0.2s; user-select: none;
+  }
+  .content-type.selected { border-color: #2196F3; background: #f0f8ff; font-weight: 600; }
+  .flashcard-container { perspective: 1200px; margin: 1.5rem 0; min-height: 220px; height: 220px; }
+  .flashcard {
+    width: 100%; height: 100%; position: relative;
+    transform-style: preserve-3d; transition: transform 0.6s; cursor: pointer;
+  }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .flashcard-front, .flashcard-back {
+    position: absolute; width: 100%; height: 100%;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border: 2px solid #4CAF50; border-radius: 12px; padding: 1.25rem;
+    display: flex; flex-direction: column; justify-content: center;
+    align-items: center; text-align: center; overflow-y: auto;
+  }
+  .flashcard-front { background: #ffffff; color: #333; }
+  .flashcard-back { background: #4CAF50; color: white; transform: rotateY(180deg); }
+  .hidden { display: none !important; }
+  .progress { margin: 0.75rem 0; text-align: center; font-weight: 700; font-size: 1rem; color: #2c5530; }
+  .mode-indicator { text-align: center; font-size: 0.8rem; color: #666; margin-bottom: 0.5rem; }
+  .progress-bar-container { width: 100%; height: 8px; background: #e8e8e8; border-radius: 4px; overflow: hidden; margin: 0.5rem 0 1rem 0; }
+  .progress-bar-fill { height: 100%; background: #4CAF50; border-radius: 4px; transition: width 0.3s ease; }
+  .verse-display { line-height: 1.8; font-size: 1rem; width: 100%; }
+  .prompt-line, .answer-line { margin: 0.35rem 0; word-wrap: break-word; }
+  .line-placeholder { display: inline-block; width: 100px; height: 1.3em; background: #e8e8e8; border-radius: 4px; vertical-align: middle; }
+  .flashcard-back .line-placeholder { background: rgba(255,255,255,0.25); }
+  .tap-hint { text-align: center; font-size: 0.8rem; color: #999; margin: 0.5rem 0; font-style: italic; }
+  .sanskrit-text { font-size: 1.5rem; font-weight: 700; color: #2c5530; line-height: 1.6; }
+  .english-text { font-size: 1.15rem; font-style: italic; line-height: 1.5; color: #555; }
+  .flashcard-back .sanskrit-text { color: #e8f5e8; }
+  .flashcard-back .english-text { color: #f0f0f0; }
+  .synonym-question { font-size: 0.9rem; color: #888; margin-top: 1rem; }
+  .flashcard-back .synonym-question { color: rgba(255,255,255,0.8); }
+  .synonym-divider { border: none; border-top: 1px solid #ddd; margin: 0.75rem 0; width: 60%; }
+  .flashcard-back .synonym-divider { border-top-color: rgba(255,255,255,0.3); }
+  .error-message { color: #d32f2f; font-size: 0.85rem; text-align: center; margin: 0.5rem 0; padding: 0.5rem; background: #ffebee; border-radius: 6px; }
+  .random-label { font-size: 0.85rem; color: #888; margin-bottom: 0.75rem; }
+  .flashcard-back .random-label { color: rgba(255,255,255,0.8); }
+  .recall-question { font-size: 1.3rem; margin-bottom: 0.5rem; font-weight: 600; }
+  .recall-hint { font-size: 0.85rem; color: #888; }
+  .flashcard-back .recall-hint { color: rgba(255,255,255,0.8); }
+  .paragraph-prompt { text-align: left; font-size: 0.95rem; font-weight: 600; color: #2c5530; width: 100%; }
+  .flashcard-back .paragraph-prompt { color: #e8f5e8; }
+  .paragraph-prompt .prompt-line { margin: 0.4rem 0; word-spacing: 0.3em; line-height: 1.6; }
+
+  /* Library / verse list */
+  .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+  .tab { flex: 1; text-align: center; padding: 0.6rem; border-bottom: 3px solid transparent; cursor: pointer; font-weight: 600; color: #888; }
+  .tab.active { color: #2c5530; border-bottom-color: #4CAF50; }
+  .verse-list { display: flex; flex-direction: column; gap: 0.5rem; max-height: 50vh; overflow-y: auto; margin-bottom: 1rem; }
+  .verse-row {
+    display: flex; align-items: center; gap: 0.5rem;
+    background: #f8faf8; border: 1px solid #e0e8e0; border-radius: 8px; padding: 0.6rem 0.7rem;
+  }
+  .verse-row .verse-main { flex: 1; min-width: 0; cursor: pointer; background: transparent; border: none; text-align: left; font-family: inherit; padding: 0; }
+  .verse-row .verse-ref { font-size: 0.95rem; font-weight: 700; color: #2c5530; }
+  .verse-row .verse-preview { font-size: 0.75rem; color: #888; margin-top: 0.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .verse-row .verse-actions { display: flex; gap: 0.3rem; flex-shrink: 0; }
+  .empty-state { text-align: center; color: #999; font-style: italic; padding: 1.2rem 0; font-size: 0.9rem; }
+  .sync-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem; padding-bottom: 0.9rem; border-bottom: 1px solid #e0e8e0; }
+  .sync-indicator { font-size: 0.75rem; color: #888; align-self: center; flex: 1; min-width: 8rem; }
+  .ref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .ref-grid input { margin: 0.25rem 0; }
+  .ref-grid .full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+
+<!-- ===== LIBRARY VIEW ===== -->
+<div class="container" id="library-section">
+  <h1>📖 Sloka Learner</h1>
+  <p class="subtitle">Create, save and practise verses</p>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-list" onclick="showLibraryList()">Library</div>
+    <div class="tab" id="tab-new" onclick="showVerseEditor(null)">New Verse</div>
+  </div>
+
+  <!-- Library list -->
+  <div id="library-list-view">
+    <div class="sync-bar">
+      <button class="small secondary" id="pullBtn" onclick="pullVerses()">⬇ Pull from Sheet</button>
+      <span class="sync-indicator" id="syncIndicator">Not synced yet</span>
+    </div>
+    <div class="verse-list" id="verseList">
+      <div class="empty-state">Loading…</div>
+    </div>
+  </div>
+
+  <!-- Verse editor -->
+  <div id="verse-editor-view" class="hidden">
+    <div class="step-info">Reference:</div>
+    <div class="ref-grid">
+      <input type="text" id="ref-work" placeholder="Work (BG, SB, CC…)" />
+      <input type="text" id="ref-canto" placeholder="Canto (SB only)" />
+      <input type="text" id="ref-chapter" placeholder="Chapter" />
+      <input type="text" id="ref-text" placeholder="Text (e.g. 12 or 12-13)" />
+    </div>
+
+    <div class="step-info">TEXT (Sanskrit lines, one per row):</div>
+    <textarea id="text-input" rows="4" placeholder="Enter Sanskrit lines here..."></textarea>
+
+    <div class="step-info">SYNONYMS (Word-for-word):</div>
+    <textarea id="synonyms-input" rows="3" placeholder="Paste Vedabase synonyms here..."></textarea>
+
+    <div class="step-info">TRANSLATION (line breaks will be preserved):</div>
+    <textarea id="translation-input" rows="5" placeholder="Paste translation here..."></textarea>
+
+    <div id="input-error" class="error-message hidden"></div>
+
+    <button onclick="saveVerse()" id="saveBtn">Save Verse</button>
+    <button onclick="showLibraryList()" class="secondary">Cancel</button>
+  </div>
+</div>
+
+<!-- ===== PRACTICE SETUP (after choosing a verse) ===== -->
+<div class="container hidden" id="setup-section">
+  <h1>📖 Sloka Learner</h1>
+  <p class="subtitle" id="setup-ref"></p>
+
+  <div class="step-info">Content to practice:</div>
+  <div class="content-type-selector">
+    <div class="content-type selected" onclick="selectContentType('text')" id="content-text">TEXT</div>
+    <div class="content-type" onclick="selectContentType('synonyms')" id="content-synonyms">SYNONYMS</div>
+    <div class="content-type" onclick="selectContentType('translation')" id="content-translation">TRANSLATION</div>
+  </div>
+
+  <div id="direction-section" class="hidden">
+    <div class="step-info">Synonyms direction:</div>
+    <div class="mode-selector">
+      <div class="mode-row">
+        <div class="mode-option selected" onclick="selectDirection('sanskrit-to-english')" id="dir-sanskrit-to-english">Sanskrit → English</div>
+        <div class="mode-option" onclick="selectDirection('english-to-sanskrit')" id="dir-english-to-sanskrit">English → Sanskrit</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step-info">Learning order:</div>
+  <div class="mode-selector">
+    <div class="mode-row">
+      <div class="mode-option selected" onclick="selectMode('sequential')" id="mode-sequential">Sequential</div>
+      <div class="mode-option" onclick="selectMode('reverse')" id="mode-reverse">Reverse</div>
+      <div class="mode-option" onclick="selectMode('random')" id="mode-random">Random</div>
+    </div>
+  </div>
+
+  <div class="step-info">Prompt type:</div>
+  <div class="mode-selector">
+    <div class="mode-row">
+      <div class="mode-option selected" onclick="selectPromptType('first-letter')" id="prompt-first-letter">First-Letter</div>
+      <div class="mode-option" onclick="selectPromptType('blank-recall')" id="prompt-blank-recall">Blank Recall</div>
+    </div>
+  </div>
+
+  <div id="first-letter-layout-section">
+    <div class="step-info">First-letter layout:</div>
+    <div class="mode-selector">
+      <div class="mode-row">
+        <div class="mode-option selected" onclick="selectFirstLetterLayout('line-by-line')" id="layout-line-by-line">Line by Line</div>
+        <div class="mode-option" onclick="selectFirstLetterLayout('paragraph')" id="layout-paragraph">Whole Paragraph</div>
+      </div>
+    </div>
+  </div>
+
+  <button onclick="startPractice()">Start Practice</button>
+  <button onclick="showLibraryList()" class="secondary">Back to Library</button>
+</div>
+
+<!-- ===== PRACTICE VIEW ===== -->
+<div class="container hidden" id="practice-section">
+  <div class="progress" id="progress-text">Step 1 of 5</div>
+  <div class="progress-bar-container">
+    <div class="progress-bar-fill" id="progress-bar" style="width: 0%;"></div>
+  </div>
+  <div class="mode-indicator" id="mode-indicator">TEXT • Sequential • First-Letter</div>
+
+  <div class="flashcard-container">
+    <div class="flashcard" id="flashcard" onclick="flipCard()">
+      <div class="flashcard-front">
+        <div class="verse-display" id="prompt-display"></div>
+      </div>
+      <div class="flashcard-back">
+        <div class="verse-display" id="answer-display"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tap-hint">👆 Tap the card to reveal the answer</div>
+
+  <button onclick="nextStep()" id="next-btn">I Got It Right — Next</button>
+  <button onclick="exitPractice()" class="secondary">Exit Practice</button>
+</div>
+
+<script>
+/* =========================================================
+   CONFIG — your deployed /exec URL
+   ========================================================= */
+const SYNC_URL = 'https://script.google.com/macros/s/AKfycby8VDkDgLpR2Omreg4R_7JmZ1Vtqdz_K73u6VdEDPvNWeCgQLYf3QUax-aZfAehqEEW/exec';
+
+/* =========================================================
+   SYNC (Pattern B — named library)
+   ========================================================= */
+async function fetchVersesFromSheet() {
+  try {
+    const res = await fetch(SYNC_URL, { method: 'GET', cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (data && data.error) throw new Error(data.error);
+      return Array.isArray(data) ? data : [];
+    }
+    throw new Error('HTTP ' + res.status);
+  } catch (e) {
+    console.warn('fetch failed, trying JSONP:', e.message);
+    return await fetchVersesJsonp();
+  }
+}
+
+function fetchVersesJsonp() {
+  return new Promise((resolve, reject) => {
+    const cb = 'slokaCallback_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const script = document.createElement('script');
+    let done = false;
+    window[cb] = function(data) {
+      done = true;
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      if (data && data.error) reject(new Error(data.error));
+      else resolve(Array.isArray(data) ? data : []);
+    };
+    script.src = SYNC_URL + (SYNC_URL.includes('?') ? '&' : '?') + 'callback=' + cb;
+    script.onerror = function() {
+      if (done) return; done = true;
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      reject(new Error('JSONP load error'));
+    };
+    document.head.appendChild(script);
+    setTimeout(() => {
+      if (done) return; done = true;
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (script.parentNode) script.parentNode.removeChild(script);
+      reject(new Error('JSONP timeout'));
+    }, 10000);
+  });
+}
+
+function postToSheet(payload) {
+  return fetch(SYNC_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  }).then(() => ({ status: 'ok' })).catch(err => { throw err; });
+}
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let verses = [];              // library (from sheet)
+let currentVerse = null;      // verse loaded into practice
+let editingVerseId = null;    // null = new verse
+
+let currentStep = 0;
+let currentMode = 'sequential';
+let currentPromptType = 'first-letter';
+let currentContentType = 'text';
+let currentDirection = 'sanskrit-to-english';
+let currentFirstLetterLayout = 'line-by-line';
+
+let sanskritLines = [];
+let wordPairs = [];
+let translationLines = [];
+let totalSteps = 0;
+let randomOrder = [];
+
+/* =========================================================
+   LIBRARY UI
+   ========================================================= */
+function showLibraryList() {
+  document.getElementById('library-section').classList.remove('hidden');
+  document.getElementById('setup-section').classList.add('hidden');
+  document.getElementById('practice-section').classList.add('hidden');
+  document.getElementById('library-list-view').classList.remove('hidden');
+  document.getElementById('verse-editor-view').classList.add('hidden');
+  document.getElementById('tab-list').classList.add('active');
+  document.getElementById('tab-new').classList.remove('active');
+  renderVerseList();
+}
+
+function showVerseEditor(verse) {
+  editingVerseId = verse ? verse.id : null;
+  document.getElementById('library-list-view').classList.add('hidden');
+  document.getElementById('verse-editor-view').classList.remove('hidden');
+  document.getElementById('tab-list').classList.remove('active');
+  document.getElementById('tab-new').classList.add('active');
+  document.getElementById('input-error').classList.add('hidden');
+
+  if (verse) {
+    document.getElementById('ref-work').value = verse.work || '';
+    document.getElementById('ref-canto').value = verse.canto || '';
+    document.getElementById('ref-chapter').value = verse.chapter || '';
+    document.getElementById('ref-text').value = verse.text || '';
+    document.getElementById('text-input').value = verse.sanskrit || '';
+    document.getElementById('synonyms-input').value = verse.synonyms || '';
+    document.getElementById('translation-input').value = verse.translation || '';
+    document.getElementById('saveBtn').textContent = 'Save Changes';
+  } else {
+    document.getElementById('ref-work').value = '';
+    document.getElementById('ref-canto').value = '';
+    document.getElementById('ref-chapter').value = '';
+    document.getElementById('ref-text').value = '';
+    document.getElementById('text-input').value = '';
+    document.getElementById('synonyms-input').value = '';
+    document.getElementById('translation-input').value = '';
+    document.getElementById('saveBtn').textContent = 'Save Verse';
+  }
+}
+
+function buildReference(work, canto, chapter, text) {
+  let ref = (work || '').trim();
+  if (canto) ref += ' ' + canto;
+  if (chapter) ref += '.' + chapter;
+  if (text) ref += '.' + String(text).replace('-', '–');
+  return ref || '(no reference)';
+}
+
+function textSortKey(text) {
+  // Parse the first number of a text field ("12-13" -> 12)
+  const m = String(text || '').match(/\d+/);
+  return m ? parseInt(m[0], 10) : 9999;
+}
+
+function renderVerseList() {
+  const list = document.getElementById('verseList');
+  list.innerHTML = '';
+  if (!verses.length) {
+    list.innerHTML = '<div class="empty-state">No verses yet. Pull from the sheet, or create a new verse.</div>';
+    return;
+  }
+
+  // Sort by work, chapter, first text number
+  const sorted = verses.slice().sort((a, b) => {
+    const wa = (a.work || '').localeCompare(b.work || '');
+    if (wa !== 0) return wa;
+    const ca = (parseInt(a.chapter, 10) || 0) - (parseInt(b.chapter, 10) || 0);
+    if (ca !== 0) return ca;
+    return textSortKey(a.text) - textSortKey(b.text);
+  });
+
+  sorted.forEach(v => {
+    const row = document.createElement('div');
+    row.className = 'verse-row';
+
+    const main = document.createElement('button');
+    main.className = 'verse-main';
+    const ref = document.createElement('div');
+    ref.className = 'verse-ref';
+    ref.textContent = buildReference(v.work, v.canto, v.chapter, v.text);
+    const prev = document.createElement('div');
+    prev.className = 'verse-preview';
+    prev.textContent = (v.sanskrit || '').split('\n')[0] || '(no Sanskrit)';
+    main.appendChild(ref);
+    main.appendChild(prev);
+    main.addEventListener('click', () => loadVerseIntoSetup(v));
+    row.appendChild(main);
+
+    const actions = document.createElement('div');
+    actions.className = 'verse-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'small secondary';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => showVerseEditor(v));
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'small danger';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', () => deleteVerse(v));
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+    row.appendChild(actions);
+
+    list.appendChild(row);
+  });
+}
+
+async function pullVerses() {
+  const ind = document.getElementById('syncIndicator');
+  ind.textContent = 'Pulling…';
+  ind.style.color = '#b08d57';
+  try {
+    const data = await fetchVersesFromSheet();
+    verses = data.map(v => ({
+      id: String(v.id),
+      work: String(v.work || ''),
+      canto: String(v.canto || ''),
+      chapter: String(v.chapter || ''),
+      text: String(v.text || ''),
+      reference: String(v.reference || ''),
+      sanskrit: String(v.sanskrit || ''),
+      synonyms: String(v.synonyms || ''),
+      translation: String(v.translation || ''),
+      created: String(v.created || ''),
+      updated: String(v.updated || '')
+    })).filter(v => v.id);
+    renderVerseList();
+    ind.textContent = `✓ Pulled ${verses.length} verse${verses.length === 1 ? '' : 's'}`;
+    ind.style.color = '#5b8c4e';
+  } catch (e) {
+    console.warn('Pull failed:', e);
+    ind.textContent = '⚠ Pull failed: ' + e.message;
+    ind.style.color = '#b45a4a';
+  }
+}
+
+async function saveVerse() {
+  const work = document.getElementById('ref-work').value.trim();
+  const canto = document.getElementById('ref-canto').value.trim();
+  const chapter = document.getElementById('ref-chapter').value.trim();
+  const text = document.getElementById('ref-text').value.trim();
+  const sanskrit = document.getElementById('text-input').value.trim();
+  const synonyms = document.getElementById('synonyms-input').value.trim();
+  const translation = document.getElementById('translation-input').value.trim();
+
+  const errEl = document.getElementById('input-error');
+  errEl.classList.add('hidden');
+
+  if (!work) { errEl.textContent = 'Please enter a work (e.g. BG).'; errEl.classList.remove('hidden'); return; }
+  if (!chapter) { errEl.textContent = 'Please enter a chapter.'; errEl.classList.remove('hidden'); return; }
+  if (!text) { errEl.textContent = 'Please enter a text number.'; errEl.classList.remove('hidden'); return; }
+  if (!sanskrit) { errEl.textContent = 'Please enter the Sanskrit text.'; errEl.classList.remove('hidden'); return; }
+
+  const now = new Date().toISOString();
+  const ref = buildReference(work, canto, chapter, text);
+
+  const verse = {
+    id: editingVerseId || ('verse_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+    work, canto, chapter, text,
+    reference: ref,
+    sanskrit, synonyms, translation,
+    created: now,
+    updated: now
+  };
+
+  // Update local list
+  const idx = verses.findIndex(v => v.id === verse.id);
+  if (idx >= 0) {
+    verse.created = verses[idx].created || now;
+    verses[idx] = verse;
+  } else {
+    verses.push(verse);
+  }
+
+  // Push to sheet (fire-and-forget)
+  postToSheet({ action: 'save', verse }).catch(e => console.warn('Push failed:', e));
+
+  showLibraryList();
+  const ind = document.getElementById('syncIndicator');
+  ind.textContent = '✓ Saved locally (pushing to sheet…)';
+  ind.style.color = '#5b8c4e';
+
+  // Verify by pulling back shortly after
+  setTimeout(pullVerses, 1500);
+}
+
+async function deleteVerse(v) {
+  if (!confirm(`Delete ${buildReference(v.work, v.canto, v.chapter, v.text)}?`)) return;
+  verses = verses.filter(x => x.id !== v.id);
+  renderVerseList();
+  postToSheet({ action: 'delete', id: v.id }).catch(e => console.warn('Delete push failed:', e));
+  setTimeout(pullVerses, 1500);
+}
+
+/* =========================================================
+   LOAD VERSE INTO PRACTICE SETUP
+   ========================================================= */
+function loadVerseIntoSetup(v) {
+  currentVerse = v;
+  sanskritLines = (v.sanskrit || '').split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  wordPairs = parseSynonyms(v.synonyms || '');
+  translationLines = (v.translation || '').split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  document.getElementById('library-section').classList.add('hidden');
+  document.getElementById('practice-section').classList.add('hidden');
+  document.getElementById('setup-section').classList.remove('hidden');
+  document.getElementById('setup-ref').textContent = buildReference(v.work, v.canto, v.chapter, v.text);
+}
+
+/* =========================================================
+   SELECTION HANDLERS
+   ========================================================= */
+function selectContentType(type) {
+  currentContentType = type;
+  ['text', 'synonyms', 'translation'].forEach(t => {
+    document.getElementById('content-' + t).classList.toggle('selected', t === type);
+  });
+  document.getElementById('direction-section').classList.toggle('hidden', type !== 'synonyms');
+}
+function selectDirection(direction) {
+  currentDirection = direction;
+  ['sanskrit-to-english', 'english-to-sanskrit'].forEach(d => {
+    document.getElementById('dir-' + d).classList.toggle('selected', d === direction);
+  });
+}
+function selectMode(mode) {
+  currentMode = mode;
+  ['sequential', 'reverse', 'random'].forEach(m => {
+    document.getElementById('mode-' + m).classList.toggle('selected', m === mode);
+  });
+}
+function selectPromptType(type) {
+  currentPromptType = type;
+  ['first-letter', 'blank-recall'].forEach(t => {
+    document.getElementById('prompt-' + t).classList.toggle('selected', t === type);
+  });
+  document.getElementById('first-letter-layout-section').classList.toggle('hidden', type !== 'first-letter');
+}
+function selectFirstLetterLayout(layout) {
+  currentFirstLetterLayout = layout;
+  ['line-by-line', 'paragraph'].forEach(l => {
+    document.getElementById('layout-' + l).classList.toggle('selected', l === layout);
+  });
+}
+
+/* =========================================================
+   PARSING (unchanged from your original)
+   ========================================================= */
+function parseSynonyms(text) {
+  if (!text || !text.trim()) return [];
+  return text.split(';')
+    .map(pair => pair.trim())
+    .filter(pair => pair.length > 0)
+    .map(pair => {
+      const dashMatch = pair.match(/^(.+?)\s*[—–]\s*(.+)$/);
+      if (dashMatch) {
+        return { sanskrit: dashMatch[1].trim(), english: dashMatch[2].trim() };
+      }
+      return null;
+    })
+    .filter(pair => pair !== null && pair.sanskrit);
+}
+
+function generateFirstLetterPrompt(line) {
+  const words = line.split(/\s+/).filter(w => w.length > 0);
+  return words.map(word => {
+    const match = word.match(/^([^\p{L}]*)(\p{L})(.*)$/u);
+    if (match) {
+      const [, leading, firstLetter, rest] = match;
+      const trailingMatch = rest.match(/[^\p{L}\p{N}]+$/u);
+      const trailing = trailingMatch ? trailingMatch[0] : '';
+      return leading + firstLetter + trailing;
+    }
+    return word;
+  }).join(' ');
+}
+
+/* =========================================================
+   PRACTICE
+   ========================================================= */
+function startPractice() {
+  if (currentContentType === 'text' && sanskritLines.length === 0) { alert('No Sanskrit text for this verse.'); return; }
+  if (currentContentType === 'synonyms' && wordPairs.length === 0) { alert('No synonyms for this verse.'); return; }
+  if (currentContentType === 'translation' && translationLines.length === 0) { alert('No translation for this verse.'); return; }
+
+  if (currentContentType === 'text') totalSteps = sanskritLines.length;
+  else if (currentContentType === 'synonyms') totalSteps = wordPairs.length;
+  else totalSteps = translationLines.length;
+
+  if (currentMode === 'random') {
+    randomOrder = Array.from({ length: totalSteps }, (_, i) => i);
+    shuffleArray(randomOrder);
+  }
+
+  currentStep = 1;
+  document.getElementById('setup-section').classList.add('hidden');
+  document.getElementById('practice-section').classList.remove('hidden');
+  updateModeIndicator();
+  updatePracticeCard();
+}
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function updateModeIndicator() {
+  const ct = currentContentType.toUpperCase();
+  const mode = currentMode.charAt(0).toUpperCase() + currentMode.slice(1);
+  const prompt = currentPromptType === 'first-letter' ? 'First-Letter' : 'Blank Recall';
+  let ind = `${ct} • ${mode} • ${prompt}`;
+  if (currentContentType === 'synonyms') {
+    ind += ' • ' + (currentDirection === 'sanskrit-to-english' ? 'Sanskrit→English' : 'English→Sanskrit');
+  }
+  if (currentPromptType === 'first-letter') {
+    ind += ` • ${currentFirstLetterLayout === 'paragraph' ? 'Paragraph' : 'Line-by-Line'}`;
+  }
+  document.getElementById('mode-indicator').textContent = ind;
+}
+
+function updateProgressBar() {
+  const pct = ((currentStep - 1) / totalSteps) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function updatePracticeCard() {
+  const promptEl = document.getElementById('prompt-display');
+  const answerEl = document.getElementById('answer-display');
+  if (currentContentType === 'text') updateTextCard(promptEl, answerEl);
+  else if (currentContentType === 'synonyms') updateSynonymsCard(promptEl, answerEl);
+  else updateTranslationCard(promptEl, answerEl);
+  updateProgressBar();
+  document.getElementById('flashcard').classList.remove('flipped');
+  updateNextButton();
+}
+
+function updateTextCard(promptEl, answerEl) {
+  let promptHTML = '', answerHTML = '';
+  if (currentPromptType === 'first-letter' && currentFirstLetterLayout === 'paragraph') {
+    promptHTML = '<div class="paragraph-prompt">' + sanskritLines.map(l => `<div class="prompt-line">${escapeHtml(generateFirstLetterPrompt(l))}</div>`).join('') + '</div>';
+    answerHTML = '<div class="paragraph-prompt">' + sanskritLines.map(l => `<div class="answer-line"><strong>${escapeHtml(l)}</strong></div>`).join('') + '</div>';
+    document.getElementById('progress-text').textContent = `Paragraph view • Step ${currentStep} of ${totalSteps}`;
+    promptEl.innerHTML = promptHTML; answerEl.innerHTML = answerHTML; return;
+  }
+  if (currentMode === 'sequential') {
+    for (let i = 0; i < totalSteps; i++) {
+      const line = sanskritLines[i];
+      if (i < currentStep) {
+        promptHTML += currentPromptType === 'first-letter'
+          ? `<div class="prompt-line"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`
+          : `<div class="prompt-line"><em>Recall line ${i + 1}...</em></div>`;
+        answerHTML += `<div class="answer-line"><strong>${escapeHtml(line)}</strong></div>`;
+      } else {
+        promptHTML += '<div class="prompt-line"><span class="line-placeholder"></span></div>';
+        answerHTML += '<div class="answer-line"><span class="line-placeholder"></span></div>';
+      }
+    }
+    document.getElementById('progress-text').textContent = `Step ${currentStep} of ${totalSteps}`;
+  } else if (currentMode === 'reverse') {
+    for (let i = 0; i < totalSteps; i++) {
+      const dist = totalSteps - 1 - i;
+      const done = dist < currentStep;
+      const line = sanskritLines[i];
+      if (done) {
+        promptHTML += currentPromptType === 'first-letter'
+          ? `<div class="prompt-line"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`
+          : `<div class="prompt-line"><em>Recall line ${i + 1}...</em></div>`;
+        answerHTML += `<div class="answer-line"><strong>${escapeHtml(line)}</strong></div>`;
+      } else {
+        promptHTML += '<div class="prompt-line"><span class="line-placeholder"></span></div>';
+        answerHTML += '<div class="answer-line"><span class="line-placeholder"></span></div>';
+      }
+    }
+    document.getElementById('progress-text').textContent = `Step ${currentStep} of ${totalSteps}`;
+  } else {
+    const idx = randomOrder[currentStep - 1];
+    const line = sanskritLines[idx];
+    if (currentPromptType === 'first-letter') {
+      promptHTML = `<div class="random-label">Line ${idx + 1}</div><div class="prompt-line" style="font-size:1.3rem;"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`;
+    } else {
+      promptHTML = `<div class="recall-question">What is Line ${idx + 1}?</div><div class="recall-hint">(Recall it from memory, then flip)</div>`;
+    }
+    answerHTML = `<div class="random-label">Line ${idx + 1}</div><div class="answer-line" style="font-size:1.1rem;"><strong>${escapeHtml(line)}</strong></div>`;
+    document.getElementById('progress-text').textContent = `Random • ${currentStep} of ${totalSteps}`;
+  }
+  promptEl.innerHTML = promptHTML; answerEl.innerHTML = answerHTML;
+}
+
+function updateSynonymsCard(promptEl, answerEl) {
+  let pairIndex;
+  if (currentMode === 'sequential') pairIndex = currentStep - 1;
+  else if (currentMode === 'reverse') pairIndex = totalSteps - currentStep;
+  else pairIndex = randomOrder[currentStep - 1];
+  const pair = wordPairs[pairIndex];
+  const frontSanskrit = (currentDirection === 'sanskrit-to-english');
+  const frontText = frontSanskrit ? pair.sanskrit : pair.english;
+  const backText = frontSanskrit ? pair.english : pair.sanskrit;
+  const frontClass = frontSanskrit ? 'sanskrit-text' : 'english-text';
+  const backClass = frontSanskrit ? 'english-text' : 'sanskrit-text';
+  const q = frontSanskrit ? 'What is the meaning?' : 'What is the Sanskrit?';
+  promptEl.innerHTML = `<div class="${frontClass}">${escapeHtml(frontText)}</div><div class="${backClass}" style="margin-top:1rem;font-size:0.9rem;">${q}</div>`;
+  answerEl.innerHTML = `<div class="${frontClass}">${escapeHtml(frontText)}</div><hr class="synonym-divider"><div class="${backClass}">${escapeHtml(backText)}</div>`;
+  document.getElementById('progress-text').textContent = `Word ${currentStep} of ${totalSteps}`;
+}
+
+function updateTranslationCard(promptEl, answerEl) {
+  let promptHTML = '', answerHTML = '';
+  if (currentPromptType === 'first-letter' && currentFirstLetterLayout === 'paragraph') {
+    promptHTML = '<div class="paragraph-prompt">' + translationLines.map(l => `<div class="prompt-line">${escapeHtml(generateFirstLetterPrompt(l))}</div>`).join('') + '</div>';
+    answerHTML = '<div class="paragraph-prompt">' + translationLines.map(l => `<div class="answer-line"><strong>${escapeHtml(l)}</strong></div>`).join('') + '</div>';
+    document.getElementById('progress-text').textContent = `Paragraph view • Step ${currentStep} of ${totalSteps}`;
+    promptEl.innerHTML = promptHTML; answerEl.innerHTML = answerHTML; return;
+  }
+  if (currentMode === 'sequential') {
+    for (let i = 0; i < totalSteps; i++) {
+      const line = translationLines[i];
+      if (i < currentStep) {
+        promptHTML += currentPromptType === 'first-letter'
+          ? `<div class="prompt-line"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`
+          : `<div class="prompt-line"><em>Recall line ${i + 1}...</em></div>`;
+        answerHTML += `<div class="answer-line"><strong>${escapeHtml(line)}</strong></div>`;
+      } else {
+        promptHTML += '<div class="prompt-line"><span class="line-placeholder"></span></div>';
+        answerHTML += '<div class="answer-line"><span class="line-placeholder"></span></div>';
+      }
+    }
+    document.getElementById('progress-text').textContent = `Step ${currentStep} of ${totalSteps}`;
+  } else if (currentMode === 'reverse') {
+    for (let i = 0; i < totalSteps; i++) {
+      const dist = totalSteps - 1 - i;
+      const done = dist < currentStep;
+      const line = translationLines[i];
+      if (done) {
+        promptHTML += currentPromptType === 'first-letter'
+          ? `<div class="prompt-line"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`
+          : `<div class="prompt-line"><em>Recall line ${i + 1}...</em></div>`;
+        answerHTML += `<div class="answer-line"><strong>${escapeHtml(line)}</strong></div>`;
+      } else {
+        promptHTML += '<div class="prompt-line"><span class="line-placeholder"></span></div>';
+        answerHTML += '<div class="answer-line"><span class="line-placeholder"></span></div>';
+      }
+    }
+    document.getElementById('progress-text').textContent = `Step ${currentStep} of ${totalSteps}`;
+  } else {
+    const idx = randomOrder[currentStep - 1];
+    const line = translationLines[idx];
+    if (currentPromptType === 'first-letter') {
+      promptHTML = `<div class="random-label">Line ${idx + 1}</div><div class="prompt-line" style="font-size:1.1rem;"><strong>${escapeHtml(generateFirstLetterPrompt(line))}</strong></div>`;
+    } else {
+      promptHTML = `<div class="recall-question">Recall Line ${idx + 1}...</div>`;
+    }
+    answerHTML = `<div class="random-label">Line ${idx + 1}</div><div class="answer-line" style="font-size:1rem;"><strong>${escapeHtml(line)}</strong></div>`;
+    document.getElementById('progress-text').textContent = `Random • ${currentStep} of ${totalSteps}`;
+  }
+  promptEl.innerHTML = promptHTML; answerEl.innerHTML = answerHTML;
+}
+
+function flipCard() {
+  document.getElementById('flashcard').classList.toggle('flipped');
+}
+
+function nextStep() {
+  if (currentStep < totalSteps) {
+    currentStep++;
+    updatePracticeCard();
+  } else {
+    document.getElementById('progress-bar').style.width = '100%';
+    setTimeout(() => {
+      alert('🎉 Congratulations! You have completed this practice session.');
+      exitPractice();
+    }, 300);
+  }
+}
+
+function updateNextButton() {
+  const btn = document.getElementById('next-btn');
+  btn.textContent = currentStep >= totalSteps ? 'Complete ✓' : 'I Got It Right — Next';
+}
+
+function exitPractice() {
+  document.getElementById('practice-section').classList.add('hidden');
+  document.getElementById('setup-section').classList.add('hidden');
+  showLibraryList();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+showLibraryList();
+pullVerses();
+</script>
+</body>
+</html>
