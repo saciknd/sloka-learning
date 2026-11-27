@@ -53,6 +53,20 @@
   button.danger:hover, button.danger:active { background: #c9302c; }
   button.small { padding: 0.5rem 0.7rem; font-size: 0.8rem; width: auto; margin: 0; }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Wake lock button */
+  .wake-btn {
+    background: #fff; color: #5a6a5a; border: 2px solid #d0d8d0;
+    padding: 0.55rem 0.9rem; font-size: 0.8rem; font-weight: 600;
+    border-radius: 50px; width: auto; margin: 0 0 1rem 0;
+    cursor: pointer; transition: all 0.2s; display: inline-flex;
+    align-items: center; gap: 0.4rem;
+  }
+  .wake-btn:hover { background: #f4f8f4; }
+  .wake-btn.wake-on { background: #5b8c4e; color: #fff; border-color: #3f6a34; }
+  .wake-btn.wake-on:hover { background: #4f7d43; }
+  .wake-btn.wake-unavailable { opacity: 0.5; cursor: not-allowed; }
+
   .step-info { font-size: 0.85rem; color: #666; margin: 0.75rem 0 0.25rem 0; font-weight: 600; }
   .mode-selector { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.5rem 0; }
   .mode-option {
@@ -97,7 +111,7 @@
     padding: 1.25rem;
     display: flex;
     flex-direction: column;
-    justify-content: flex-start;   /* was: center — top-align so long text isn't clipped */
+    justify-content: flex-start;
     align-items: center;
     padding-top: 1rem;
     text-align: center;
@@ -161,6 +175,8 @@
 <div class="container" id="library-section">
   <h1>📖 Sloka Learner</h1>
   <p class="subtitle">Create, save and practise verses</p>
+
+  <button class="wake-btn" id="wakeBtn" role="switch" aria-checked="false">☀ Keep screen awake</button>
 
   <div class="tabs">
     <div class="tab active" id="tab-list" onclick="showLibraryList()">Library</div>
@@ -289,6 +305,88 @@
 const SYNC_URL = 'https://script.google.com/macros/s/AKfycby8VDkDgLpR2Omreg4R_7JmZ1Vtqdz_K73u6VdEDPvNWeCgQLYf3QUax-aZfAehqEEW/exec';
 
 /* =========================================================
+   WAKE LOCK
+   ========================================================= */
+const wakeBtn = document.getElementById('wakeBtn');
+const wakeSupported = 'wakeLock' in navigator;
+let wakeLock = null;
+let wakeLockWanted = false;
+let wakeLockPending = false;
+let wakeLockBlocked = false;
+
+function updateWakeUI() {
+  if (!wakeSupported || wakeLockBlocked) {
+    wakeBtn.classList.remove('wake-on');
+    wakeBtn.classList.add('wake-unavailable');
+    wakeBtn.disabled = true;
+    wakeBtn.setAttribute('aria-checked', 'false');
+    wakeBtn.textContent = '☾ Wake lock unavailable';
+    return;
+  }
+  wakeBtn.disabled = wakeLockPending;
+  if (wakeLock && !wakeLock.released) {
+    wakeBtn.classList.add('wake-on');
+    wakeBtn.classList.remove('wake-unavailable');
+    wakeBtn.setAttribute('aria-checked', 'true');
+    wakeBtn.textContent = '☀ Screen staying awake';
+  } else {
+    wakeBtn.classList.remove('wake-on');
+    wakeBtn.classList.remove('wake-unavailable');
+    wakeBtn.setAttribute('aria-checked', 'false');
+    wakeBtn.textContent = wakeLockPending ? '☀ Turning on…' : '☾ Keep screen awake';
+  }
+}
+
+async function acquireWakeLock() {
+  if (!wakeSupported || wakeLockBlocked) return;
+  if (wakeLock && !wakeLock.released) return;
+  wakeLockPending = true;
+  updateWakeUI();
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; updateWakeUI(); });
+  } catch (err) {
+    console.warn('Wake lock request failed:', err);
+    wakeLock = null;
+    if (err.name === 'NotAllowedError' || err.name === 'SecurityError') {
+      wakeLockBlocked = true;
+    }
+    wakeLockWanted = false;
+  }
+  wakeLockPending = false;
+  updateWakeUI();
+}
+
+async function releaseWakeLock() {
+  if (wakeLock && !wakeLock.released) {
+    try { await wakeLock.release(); } catch (e) { console.warn(e); }
+    wakeLock = null;
+  }
+  updateWakeUI();
+}
+
+async function toggleWakeLock() {
+  if (wakeLockPending || wakeLockBlocked || !wakeSupported) return;
+  if (wakeLockWanted) {
+    wakeLockWanted = false;
+    await releaseWakeLock();
+  } else {
+    wakeLockWanted = true;
+    await acquireWakeLock();
+  }
+}
+
+wakeBtn.addEventListener('click', toggleWakeLock);
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && wakeLockWanted && !wakeLock && !wakeLockBlocked) {
+    await acquireWakeLock();
+  } else {
+    updateWakeUI();
+  }
+});
+updateWakeUI();
+
+/* =========================================================
    SYNC (Pattern B — named library)
    ========================================================= */
 async function fetchVersesFromSheet() {
@@ -348,9 +446,9 @@ function postToSheet(payload) {
 /* =========================================================
    STATE
    ========================================================= */
-let verses = [];              // library (from sheet)
-let currentVerse = null;      // verse loaded into practice
-let editingVerseId = null;    // null = new verse
+let verses = [];
+let currentVerse = null;
+let editingVerseId = null;
 
 let currentStep = 0;
 let currentMode = 'sequential';
@@ -611,7 +709,7 @@ function selectFirstLetterLayout(layout) {
 }
 
 /* =========================================================
-   PARSING (unchanged from your original)
+   PARSING
    ========================================================= */
 function parseSynonyms(text) {
   if (!text || !text.trim()) return [];
